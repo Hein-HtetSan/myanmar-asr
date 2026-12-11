@@ -30,7 +30,7 @@ def file_digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def load_rows(path, limit=None, seed=42):
+def load_rows(path, limit=None, seed=42, *, exclude_karen=False):
     with Path(path).open(encoding='utf-8', newline='') as handle:
         rows = list(csv.DictReader(handle))
     if not rows:
@@ -40,6 +40,18 @@ def load_rows(path, limit=None, seed=42):
                 or not row.get('text', '').strip() or row['source'] == 'voa_myanmar'
                 or not 0 < float(row['duration_s']) <= 30):
             raise ValueError(f"Not a labeled <=30-second candidate: {row.get('sample_id')}")
+    if exclude_karen:
+        original_count = len(rows)
+        # YODAS contains Karen captions. Other sources can contain these
+        # code points as Burmese spelling errors, so scope the rule to YODAS.
+        rows = [
+            row for row in rows
+            if not (row['source'] == 'yodas_my'
+                    and any('\u1061' <= char <= '\u1071' for char in row['text']))
+        ]
+        print(f'{Path(path).name}: excluded {original_count - len(rows)} YODAS rows with Karen characters')
+        if not rows:
+            raise ValueError(f'No catalog rows remain after Karen filtering: {path}')
     if limit is not None:
         rows = random.Random(seed).sample(rows, min(limit, len(rows)))
     return rows
