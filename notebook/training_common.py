@@ -1,4 +1,4 @@
-"""Shared audio, scoring, checkpoint and MLflow helpers for the three notebooks."""
+"""Shared audio, scoring, checkpoint and MLflow helpers for training notebooks."""
 from contextlib import contextmanager
 import csv
 from datetime import datetime, timezone
@@ -82,6 +82,20 @@ def filter_labels(rows, processor, family, decoder_start_token_id, max_length):
     return accepted, rejected
 
 
+def load_catalog_waveform(row, catalog_root):
+    """Read one catalog clip as a mono 16 kHz waveform."""
+    import librosa
+
+    audio, rate = read_audio(row, catalog_root)
+    if audio.ndim == 2:
+        audio = audio.mean(axis=1)
+    if rate != 16000:
+        audio = librosa.resample(audio, orig_sr=rate, target_sr=16000)
+    if not np.isfinite(audio).all() or not 0 < len(audio) <= 16000 * 30:
+        raise ValueError(f"Invalid waveform or >30 seconds: {row['sample_id']}")
+    return audio
+
+
 class CatalogSpeechDataset(Dataset):
     def __init__(self, rows, catalog_root, feature_extractor, include_labels=True):
         self.rows = rows
@@ -93,15 +107,8 @@ class CatalogSpeechDataset(Dataset):
         return len(self.rows)
 
     def __getitem__(self, index):
-        import librosa
         row = self.rows[index]
-        audio, rate = read_audio(row, self.root)
-        if audio.ndim == 2:
-            audio = audio.mean(axis=1)
-        if rate != 16000:
-            audio = librosa.resample(audio, orig_sr=rate, target_sr=16000)
-        if not np.isfinite(audio).all() or not 0 < len(audio) <= 16000 * 30:
-            raise ValueError(f"Invalid waveform or >30 seconds: {row['sample_id']}")
+        audio = load_catalog_waveform(row, self.root)
         features = self.extractor(audio, sampling_rate=16000, return_tensors='np',
                                   return_attention_mask=True)
         result = {'input_features': features.input_features[0],
@@ -243,7 +250,8 @@ class SpeechTrainer(Seq2SeqTrainer):
         return super().predict(*args, **{**self.speech_generation_kwargs, **kwargs})
 
 
-def latest_checkpoint(run_dir):
+def latest_checkpoint(run_dir, *, adapter_only=False):
+    """Find the newest readable Trainer checkpoint with full or LoRA weights."""
     checkpoints = sorted((p for p in Path(run_dir).glob('checkpoint-*')
                           if p.is_dir() and p.name[11:].isdigit()),
                          key=lambda p: int(p.name[11:]), reverse=True)
@@ -260,11 +268,17 @@ def latest_checkpoint(run_dir):
                 with zipfile.ZipFile(path/'scaler.pt') as archive:
                     if archive.testzip() is not None:
                         raise ValueError('CRC failure: scaler.pt')
-            weights = [path/'model.safetensors']
-            index = path/'model.safetensors.index.json'
-            if index.exists():
-                mapping = json.loads(index.read_text())['weight_map']
-                weights = [path/name for name in sorted(set(mapping.values()))]
+            if adapter_only:
+                adapter = json.loads((path/'adapter_config.json').read_text())
+                if not isinstance(adapter, dict) or adapter.get('peft_type') != 'LORA':
+                    raise ValueError('Expected a LoRA checkpoint')
+                weights = [path/'adapter_model.safetensors']
+            else:
+                weights = [path/'model.safetensors']
+                index = path/'model.safetensors.index.json'
+                if index.exists():
+                    mapping = json.loads(index.read_text())['weight_map']
+                    weights = [path/name for name in sorted(set(mapping.values()))]
             from safetensors import safe_open
             for weight in weights:
                 if not weight.resolve().is_relative_to(path.resolve()):

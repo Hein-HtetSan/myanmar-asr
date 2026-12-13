@@ -1,5 +1,7 @@
 # Myanmar ASR training notebooks
 
+[Gemma 4](gemma4/README.md) uses the same catalog and MLflow service with its own Transformers environment, BF16 LoRA training, and prompt-based audio transcription.
+
 Three notebooks reproduce the model families used by the training scripts, using the combined audio-backed catalog and Docker MLflow tracking:
 
 - [Whisper Large v3 Turbo](whisper-turbo/train.ipynb): `openai/whisper-large-v3-turbo`.

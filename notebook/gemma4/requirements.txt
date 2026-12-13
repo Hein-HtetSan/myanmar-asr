@@ -1,0 +1,14 @@
+# Install matching PyTorch >=2.6 and torchvision builds for your CUDA setup first.
+transformers==5.10.1
+peft==0.19.1
+accelerate>=1.0,<2
+datasets>=4.3,<6
+mlflow-skinny==2.19.0
+filelock>=3,<4
+numpy>=1.26,<3
+soundfile>=0.12,<1
+librosa>=0.10,<1
+jiwer==4.0.0
+sentencepiece==0.2.1
+jupyterlab>=4,<5
+ipykernel>=6,<8
