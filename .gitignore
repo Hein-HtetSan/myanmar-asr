@@ -5,7 +5,8 @@
 # ── Large Data & Models (stored in MinIO / HuggingFace) ──
 raw/
 processed/
-models/
+/models/*
+!/models/README.md
 logs/
 exports/
 combined/*

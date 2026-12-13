@@ -1,0 +1,1626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Myanmar ASR project status · 12 December 2026</title>
+<style>
+:root{color-scheme:light;--paper:#fff;--text:#1c2d2a;--muted:#50625d;--accent:#17685b;--line:#d5e1dc;--soft:#f4f8f6}
+*{box-sizing:border-box}
+body{margin:0;background:#edf3f0;color:var(--text);font:16px/1.55 system-ui,-apple-system,sans-serif}
+main{max-width:1190px;margin:0 auto;background:var(--paper);padding:3rem clamp(1.05rem,4vw,3.5rem) 4rem;min-height:100vh}
+h1,h2,h3,h4{line-height:1.17;scroll-margin-top:1rem}
+h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.045em;margin:0 0 .55rem}
+h1+p{font-size:.92rem;color:var(--muted);margin:0 0 1.65rem}
+h2{font-size:1.7rem;border-top:2px solid var(--line);padding-top:1.2rem;margin:2.75rem 0 .9rem;letter-spacing:-.025em}
+h3{font-size:1.2rem;margin:1.55rem 0 .65rem} h4{margin:1.4rem 0 .6rem}
+p,ul{margin:.75rem 0} li{margin:.35rem 0}
+a{color:var(--accent);text-underline-offset:.16em} a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code{background:#edf3f0;padding:.06em .24em;border-radius:.24em;font-size:.87em;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto;margin:.9rem 0 1.2rem;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;text-align:left}
+th,td{padding:.62rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:#123c34;background:#e8f3ee;font-weight:700}
+tbody tr:nth-child(even){background:var(--soft)}tbody tr:last-child td{border-bottom:0}
+.visual{margin:1rem 0 1.35rem;border:1px solid var(--line);border-radius:10px;background:#fbfdfc;padding:.55rem;overflow-x:auto}
+.visual svg{display:block;width:100%;min-width:600px;height:auto;fill:var(--text);font-family:system-ui,sans-serif}
+@media print{body{background:white}main{max-width:none;padding:0}.table-wrap,.visual{overflow:visible}.visual svg{min-width:0}tr,figure{break-inside:avoid}thead{display:table-header-group}h2,h3,h4{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="myanmar-asr-project-status">Myanmar ASR project status</h1>
+<p><strong>12 December 2026 · Asia/Yangon · <code>main</code> at <code>80dd2b9</code></strong></p>
+<p>The project is at <strong>local model evaluation and release preparation</strong>. Whisper Turbo completed all <strong>2,892</strong> planned optimizer updates and has a local inference export. Seamless reached <strong>1,750 of 3,903</strong> planned updates, saved its best model, and has local held-out results. Dolphin has a saved checkpoint at <strong>999 of 2,892</strong> updates and has yet to produce a test result in this workspace. Whisper Small has a documented recipe and no local run record. The checked-in public results snapshot contains <strong>zero runs</strong>, and live MLflow, Vercel, and VPS status could not be verified.</p>
+<p>The project goal is to build and compare Burmese speech-to-text models, retain reproducible evidence by dataset and checkpoint, and serve a selected model through an inference API and demo. The repository names no numeric release threshold. This report treats “creating curve” as both the development timeline and the measured training trajectory.</p>
+<p><a href="#current-stage-by-track">Current stage</a> · <a href="#architecture">Architecture</a> · <a href="#data-snapshots-and-curation">Dataset</a> · <a href="#training-curves-and-evaluation">Curves and results</a> · <a href="#routes-and-entry-points">Routes</a> · <a href="#technology-and-services">Stack and services</a> · <a href="#route-to-the-next-milestone">Roadmap</a> · <a href="#milestones-and-record-history">History</a></p>
+<h2 id="current-stage-by-track">Current stage by track</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Track</th>
+<th>Goal and milestone reached</th>
+<th>Current evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data and curation</td>
+<td>Build a reusable labeled, audio-backed corpus with five held-out views</td>
+<td>The combined manifests, summary and audio directories are present locally. 37,296 curated clips / 94.190 hours include 26,465 labeled clips / 64.147 hours. Label availability and grouping differ by source. <a href="../combined/myanmar_asr_all/README.md">Catalog report</a></td>
+</tr>
+<tr>
+<td>Whisper Large v3 Turbo</td>
+<td>Complete a full combined-catalog training run and export an inference candidate</td>
+<td><code>karen-filtered</code> reached 2,892/2,892 (3 epochs), selected step 2,500 at 34.22% validation no-space CER, and produced five prediction CSVs and metric JSON. A separate 10-step quick run and 3.1 GiB inference export are present. <a href="../notebook/whisper-turbo/train.ipynb">Notebook</a> · <a href="../notebook/runs/whisper-turbo/full/karen-filtered/">Full run</a> · <a href="../models/README.md">Model inventory</a></td>
+</tr>
+<tr>
+<td>SeamlessM4T v2 Large</td>
+<td>Compare a separate multilingual architecture for Burmese speech-to-text</td>
+<td>Earlier <code>karen-filtered</code> directory has configuration and MLflow run ID only. Its successor <code>karen-filtered-no-layerdrop</code> returned from training at 1,750/3,903 (1.35/3 epochs), selected step 1,000 at 15.94% validation no-space CER, and has a local best model plus five prediction CSVs and metric JSON. The recorded output includes an early-stopping metric warning. The exact stop reason and the MLflow outcome are unverified. <a href="../notebook/seamless/train.ipynb">Notebook</a> · <a href="../notebook/runs/seamless/full/karen-filtered-no-layerdrop/">Run</a></td>
+</tr>
+<tr>
+<td>Dolphin / Whisper Large v2</td>
+<td>Adapt Large v2 with a limited decoder update</td>
+<td><code>karen-filtered-last2</code> resumed from 500 in the saved cell output. Local state ends at 999/2,892 (about 1.04/3 epochs), with step 750 the best recorded checkpoint at 176.42% validation no-space CER. No final model or held-out metrics were found for this run. <a href="../notebook/dolphin/train.ipynb">Notebook</a> · <a href="../notebook/runs/dolphin/full/karen-filtered-last2/">Run</a></td>
+</tr>
+<tr>
+<td>Whisper Small</td>
+<td>Establish a lower-memory reference with pretrained baseline and full-catalog fine-tune</td>
+<td>Full mode is configured. No baseline metrics, trainer state or held-out outputs were found for its current recipe. <a href="../notebook/whisper-small/train.ipynb">Notebook</a> · <a href="../notebook/whisper-small/README.md">Guide</a></td>
+</tr>
+<tr>
+<td>NVIDIA Canary-1B</td>
+<td>Explore a NeMo alternative</td>
+<td>Trainer and audio manifest exporter exist. Burmese support and a scored run are unverified. <a href="../scripts/training/train_canary.py">Trainer</a> · <a href="../scripts/data/export_nemo_manifest.py">NeMo export</a></td>
+</tr>
+<tr>
+<td>Annotation and unlabeled data</td>
+<td>Review transcripts and convert suitable VOA recordings into supervised data</td>
+<td>Label Studio and Argilla helpers exist. VOA contributes 30.043 hours of unlabeled inventory. A historical pseudo-label script exists. No reviewed VOA labels are included in this supervised snapshot. <a href="../scripts/data/README.md">Data guide</a> · <a href="../scripts/infra/README.md">Infrastructure guide</a></td>
+</tr>
+<tr>
+<td>Inference and demo</td>
+<td>Serve transcriptions locally or through a GPU host</td>
+<td>FastAPI and Streamlit entry points exist, and the Turbo export is on disk. Service uptime and a real inference request are unverified. <a href="../scripts/deploy/README.md">Deployment guide</a></td>
+</tr>
+<tr>
+<td>K80 compatibility</td>
+<td>Run a feasible model on CentOS 7 / Tesla K80</td>
+<td>Separate environment, CUDA checker and systemd runbook exist. The target VPS acceptance table is pending, including a real Burmese audio request. <a href="CentOS7_K80_Compatibility_Decision.md#vps-test-record">K80 runbook</a></td>
+</tr>
+<tr>
+<td>Research site and tracking</td>
+<td>Retain checkpoint-level metrics and publish approved aggregate results</td>
+<td>Local run IDs and metrics exist. The repository has an MLflow exporter and static Vercel build. GitHub Actions workflows were removed, and the published deployment is unverified. <a href="../web/results.json">Results snapshot</a> · <a href="../web/README.md">Research web guide</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="architecture">Architecture</h2>
+<h3 id="catalog-to-scored-model">Catalog to scored model</h3>
+<figure class="visual"><svg viewBox="0 0 900 295" role="img" aria-labelledby="data-flow-title">
+<title id="data-flow-title">Catalog to scored model</title>
+<defs><marker id="data-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#487976"/></marker></defs>
+<polyline points="168,133 198,133" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<polyline points="353,118 368,118 368,53 386,53" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<polyline points="353,150 368,150 368,215 386,215" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<polyline points="550,53 586,53" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<polyline points="716,53 735,53 735,121 755,121" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<polyline points="550,215 735,215 735,147 755,147" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<polyline points="275,162 275,215" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#data-flow-arrow)"/>
+<rect x="8" y="104" width="160" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="88.0" y="129" text-anchor="middle" font-weight="700" font-size="14">Labeled audio</text>
+<text x="88.0" y="145" text-anchor="middle" font-size="11.5">ASR, UCSY, FLEURS, YODAS</text>
+<rect x="198" y="104" width="155" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="275.5" y="129" text-anchor="middle" font-weight="700" font-size="14">Combined catalog</text>
+<text x="275.5" y="145" text-anchor="middle" font-size="11.5">Source splits + curation</text>
+<rect x="386" y="24" width="164" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="468.0" y="49" text-anchor="middle" font-weight="700" font-size="14">Train and validation</text>
+<text x="468.0" y="65" text-anchor="middle" font-size="11.5">Duration + label filters</text>
+<rect x="386" y="186" width="164" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="468.0" y="211" text-anchor="middle" font-weight="700" font-size="14">Five held-out views</text>
+<text x="468.0" y="227" text-anchor="middle" font-size="11.5">Complete references</text>
+<rect x="586" y="24" width="130" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="651.0" y="49" text-anchor="middle" font-weight="700" font-size="14">GPU training</text>
+<text x="651.0" y="65" text-anchor="middle" font-size="11.5">Select by CER</text>
+<rect x="755" y="104" width="137" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="823.5" y="129" text-anchor="middle" font-weight="700" font-size="14">Test scoring</text>
+<text x="823.5" y="145" text-anchor="middle" font-size="11.5">CSV + metric JSON</text>
+<rect x="198" y="215" width="155" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="275.5" y="240" text-anchor="middle" font-weight="700" font-size="14">VOA audio</text>
+<text x="275.5" y="256" text-anchor="middle" font-size="11.5">Unlabeled inventory</text>
+</svg></figure>
+<p>The builder preserves source splits, checks audio metadata and exact encoded-audio hashes, and excludes training text that duplicates held-out normalized text. Turbo, Dolphin and Seamless apply a Karen-caption exclusion on YODAS rows used for training and validation. Whisper Small starts from the curated duration views without that filter. Each tokenizer applies its own label limit. Test scoring uses complete references and generated transcripts. <a href="../scripts/data/build_combined_catalog.py">Catalog builder</a> · <a href="../notebook/training_common.py">Shared training helpers</a> · <a href="../models/README.md">Model inventory</a></p>
+<h3 id="tracking-publication-and-serving">Tracking, publication and serving</h3>
+<figure class="visual"><svg viewBox="0 0 900 236" role="img" aria-labelledby="services-flow-title">
+<title id="services-flow-title">Training, publication and serving</title>
+<defs><marker id="services-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#487976"/></marker></defs>
+<polyline points="158,105 177,105 177,51 199,51" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<polyline points="158,130 177,130 177,182 199,182" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<polyline points="384,51 421,51" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<polyline points="596,51 638,51" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<polyline points="384,182 421,182" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<polyline points="638,182 596,182" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<polyline points="294,211 294,227 764,227 764,211" fill="none" stroke="#487976" stroke-width="1.4" marker-end="url(#services-flow-arrow)"/>
+<rect x="8" y="88" width="150" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="83.0" y="113" text-anchor="middle" font-weight="700" font-size="14">Jupyter GPU host</text>
+<text x="83.0" y="129" text-anchor="middle" font-size="11.5">Train and evaluate</text>
+<rect x="199" y="22" width="185" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="291.5" y="47" text-anchor="middle" font-weight="700" font-size="14">MLflow tracking</text>
+<text x="291.5" y="63" text-anchor="middle" font-size="11.5">SQLite + artifact storage</text>
+<rect x="199" y="153" width="185" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="291.5" y="178" text-anchor="middle" font-weight="700" font-size="14">Training host files</text>
+<text x="291.5" y="194" text-anchor="middle" font-size="11.5">Best models + checkpoints</text>
+<rect x="421" y="22" width="175" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="508.5" y="47" text-anchor="middle" font-weight="700" font-size="14">Manual results export</text>
+<text x="508.5" y="63" text-anchor="middle" font-size="11.5">Aggregate results.json</text>
+<rect x="421" y="153" width="175" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="508.5" y="178" text-anchor="middle" font-weight="700" font-size="14">FastAPI / Uvicorn</text>
+<text x="508.5" y="194" text-anchor="middle" font-size="11.5">GPU or CPU transcription</text>
+<rect x="638" y="22" width="253" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="764.5" y="47" text-anchor="middle" font-weight="700" font-size="14">Static Vercel site</text>
+<text x="764.5" y="63" text-anchor="middle" font-size="11.5">Curves and public experiment records</text>
+<rect x="638" y="153" width="253" height="58" rx="8" fill="#e9f2ef" stroke="#bccfca"/>
+<text x="764.5" y="178" text-anchor="middle" font-weight="700" font-size="14">Streamlit demo / API clients</text>
+<text x="764.5" y="194" text-anchor="middle" font-size="11.5">Remote requests or local inference</text>
+</svg></figure>
+<p>Notebook checkpoints, selected models and prediction CSVs persist on the training host. The notebook-only MLflow deployment uses a SQLite database and a server-managed artifacts directory in the same volume. The optional full Compose stack uses a separate MLflow instance with S3-compatible MinIO artifacts and annotation tools. Either tracker may use host port 5050 by default. The public results site reads a static aggregate JSON snapshot. The Streamlit demo is a separate client with local inference and a cloud API mode. <a href="../services/mlflow-notebooks.compose.yml">Notebook tracker</a> · <a href="../services/docker-compose.yml">Full Compose stack</a> · <a href="../web/README.md">Research web guide</a> · <a href="../scripts/deploy/streamlit_app.py">Demo source</a></p>
+<h2 id="data-snapshots-and-curation">Data snapshots and curation</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Snapshot</th>
+<th>Counts and purpose</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Early thesis</td>
+<td>12,299 clips / 24.34 h, with 11,661 train, 319 validation and 319 test. FLEURS, OpenSLR-80 and YODAS after cleaning and speed augmentation.</td>
+<td>Historical dataset statistics and March report</td>
+</tr>
+<tr>
+<td>Later thesis</td>
+<td>22,705 clips / about 54.2 h reported across three sources after cleaning and augmentation. The later corpus manifest and test predictions are unavailable here.</td>
+<td>Thesis figures and reproducibility note</td>
+</tr>
+<tr>
+<td>Combined inventory, 9 November</td>
+<td>37,487 rows / 94.373 h before curation. Curated result is 37,296 clips / 94.190 h, including 10,831 unlabeled VOA clips / 30.043 h. Local ASR and UCSY join FLEURS Burmese and YODAS Burmese. OpenSLR-80 appears in the older workflow.</td>
+<td>Local summary and catalog report</td>
+</tr>
+<tr>
+<td>Supervised views</td>
+<td>Curated train is 22,011 clips / 52.845 h. The ≤30 s view has 21,805 train / 50.679 h and 1,894 validation / 4.084 h. The large-model YODAS filter leaves 20,802 train and 1,846 validation before token filtering.</td>
+<td>Local manifests and run configs</td>
+</tr>
+<tr>
+<td>Actual large-model inputs</td>
+<td>Turbo and Dolphin each retain 15,409 train / 28.697 h and 1,554 validation / 2.788 h after token filtering. Seamless retained all 20,802 train / 49.952 h and 1,846 validation / 4.046 h.</td>
+<td>Local <code>run_config.json</code> from each full run</td>
+</tr>
+</tbody>
+</table></div>
+<p>The catalog quarantined six conflicting-transcript rows and excluded 185 training rows with normalized text overlap. It still records 20 inferred YODAS video groups shared between training and YODAS test, and 21 supplied or inferred UCSY recorder labels shared between training and UCSY test. Grouping and permitted data use matter for any release claim. Reserved synthetic Gemini speech and unlabeled VOA are outside the supervised views. <a href="../combined/myanmar_asr_all/README.md">Catalog report</a> · <a href="../combined/myanmar_asr_all/summary.json">Local summary</a> · <a href="REPRODUCIBILITY.md">Reproducibility note</a></p>
+<h2 id="training-curves-and-evaluation">Training curves and evaluation</h2>
+<h3 id="combined-catalog-validation">Combined-catalog validation</h3>
+<figure class="visual"><svg viewBox="0 0 900 336" role="img" aria-labelledby="curve-title curve-desc">
+<title id="curve-title">No-space validation character error rate by optimizer update</title>
+<desc id="curve-desc">Three full-mode run series. Dolphin starts highest and has three recorded evaluation points. Turbo and Seamless reach their best values at steps 2500 and 1000 respectively. Exact values follow in the report appendix.</desc>
+<line x1="76" x2="861" y1="267.0" y2="267.0" stroke="#d8e2de"/>
+<text x="66" y="271.0" text-anchor="end" font-size="11">0%</text>
+<line x1="76" x2="861" y1="213.25" y2="213.25" stroke="#d8e2de"/>
+<text x="66" y="217.25" text-anchor="end" font-size="11">50%</text>
+<line x1="76" x2="861" y1="159.5" y2="159.5" stroke="#d8e2de"/>
+<text x="66" y="163.5" text-anchor="end" font-size="11">100%</text>
+<line x1="76" x2="861" y1="105.75" y2="105.75" stroke="#d8e2de"/>
+<text x="66" y="109.75" text-anchor="end" font-size="11">150%</text>
+<line x1="76" x2="861" y1="52.0" y2="52.0" stroke="#d8e2de"/>
+<text x="66" y="56.0" text-anchor="end" font-size="11">200%</text>
+<line x1="76.0" x2="76.0" y1="267" y2="272" stroke="#75938c"/>
+<text x="76.0" y="289" text-anchor="middle" font-size="11">0</text>
+<line x1="206.83333333333331" x2="206.83333333333331" y1="267" y2="272" stroke="#75938c"/>
+<text x="206.83333333333331" y="289" text-anchor="middle" font-size="11">500</text>
+<line x1="337.66666666666663" x2="337.66666666666663" y1="267" y2="272" stroke="#75938c"/>
+<text x="337.66666666666663" y="289" text-anchor="middle" font-size="11">1,000</text>
+<line x1="468.5" x2="468.5" y1="267" y2="272" stroke="#75938c"/>
+<text x="468.5" y="289" text-anchor="middle" font-size="11">1,500</text>
+<line x1="599.3333333333333" x2="599.3333333333333" y1="267" y2="272" stroke="#75938c"/>
+<text x="599.3333333333333" y="289" text-anchor="middle" font-size="11">2,000</text>
+<line x1="730.1666666666667" x2="730.1666666666667" y1="267" y2="272" stroke="#75938c"/>
+<text x="730.1666666666667" y="289" text-anchor="middle" font-size="11">2,500</text>
+<line x1="861.0" x2="861.0" y1="267" y2="272" stroke="#75938c"/>
+<text x="861.0" y="289" text-anchor="middle" font-size="11">3,000</text>
+<text x="469" y="315" text-anchor="middle" font-size="12">Optimizer update</text>
+<line x1="80" x2="105" y1="25" y2="25" stroke="#156f67" stroke-width="2.5" stroke-dasharray=""/>
+<text x="112" y="29" font-size="12">Turbo full</text>
+<polyline fill="none" stroke="#156f67" stroke-width="2.6" stroke-dasharray="" points="141.42,147.67 206.83,185.91 272.25,212.58 337.67,221.62 403.08,222.69 468.50,224.85 533.92,230.14 599.33,227.68 664.75,228.11 730.17,230.21 795.58,229.31"/>
+<circle cx="141.42" cy="147.67" r="4" fill="#156f67"><title>Turbo full, step 250, 111.00%</title></circle>
+<circle cx="206.83" cy="185.91" r="4" fill="#156f67"><title>Turbo full, step 500, 75.43%</title></circle>
+<circle cx="272.25" cy="212.58" r="4" fill="#156f67"><title>Turbo full, step 750, 50.63%</title></circle>
+<circle cx="337.67" cy="221.62" r="4" fill="#156f67"><title>Turbo full, step 1,000, 42.21%</title></circle>
+<circle cx="403.08" cy="222.69" r="4" fill="#156f67"><title>Turbo full, step 1,250, 41.22%</title></circle>
+<circle cx="468.50" cy="224.85" r="4" fill="#156f67"><title>Turbo full, step 1,500, 39.21%</title></circle>
+<circle cx="533.92" cy="230.14" r="4" fill="#156f67"><title>Turbo full, step 1,750, 34.28%</title></circle>
+<circle cx="599.33" cy="227.68" r="4" fill="#156f67"><title>Turbo full, step 2,000, 36.58%</title></circle>
+<circle cx="664.75" cy="228.11" r="4" fill="#156f67"><title>Turbo full, step 2,250, 36.18%</title></circle>
+<circle cx="730.17" cy="230.21" r="4" fill="#156f67"><title>Turbo full, step 2,500, 34.22%</title></circle>
+<circle cx="795.58" cy="229.31" r="4" fill="#156f67"><title>Turbo full, step 2,750, 35.06%</title></circle>
+<line x1="335" x2="360" y1="25" y2="25" stroke="#3d5eaa" stroke-width="2.5" stroke-dasharray="8 4"/>
+<text x="367" y="29" font-size="12">Seamless full-mode</text>
+<polyline fill="none" stroke="#3d5eaa" stroke-width="2.6" stroke-dasharray="8 4" points="141.42,241.20 206.83,246.13 272.25,249.54 337.67,249.86 403.08,249.49 468.50,248.82 533.92,248.19"/>
+<circle cx="141.42" cy="241.20" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 250, 24.00%</title></circle>
+<circle cx="206.83" cy="246.13" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 500, 19.41%</title></circle>
+<circle cx="272.25" cy="249.54" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 750, 16.24%</title></circle>
+<circle cx="337.67" cy="249.86" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 1,000, 15.94%</title></circle>
+<circle cx="403.08" cy="249.49" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 1,250, 16.29%</title></circle>
+<circle cx="468.50" cy="248.82" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 1,500, 16.91%</title></circle>
+<circle cx="533.92" cy="248.19" r="4" fill="#3d5eaa"><title>Seamless full-mode, step 1,750, 17.50%</title></circle>
+<line x1="590" x2="615" y1="25" y2="25" stroke="#9c4926" stroke-width="2.5" stroke-dasharray="2 4"/>
+<text x="622" y="29" font-size="12">Dolphin full-mode</text>
+<polyline fill="none" stroke="#9c4926" stroke-width="2.6" stroke-dasharray="2 4" points="141.42,57.48 206.83,62.63 272.25,77.35"/>
+<circle cx="141.42" cy="57.48" r="4" fill="#9c4926"><title>Dolphin full-mode, step 250, 194.91%</title></circle>
+<circle cx="206.83" cy="62.63" r="4" fill="#9c4926"><title>Dolphin full-mode, step 500, 190.11%</title></circle>
+<circle cx="272.25" cy="77.35" r="4" fill="#9c4926"><title>Dolphin full-mode, step 750, 176.42%</title></circle>
+</svg></figure>
+<p>The horizontal axis is optimizer updates. Vertical values are validation CER with all whitespace removed. Turbo and Dolphin retained the same training and validation clip counts, while Seamless retained more clips. The curves use each run’s recorded validation subset. The best values occur at step 2,500 for Turbo, step 1,000 for Seamless and step 750 for Dolphin. The last recorded evaluation can differ from the last saved update. The full evaluation records, including raw CER, WER and loss, are in <a href="#recorded-validation-points">the appendix</a>.</p>
+<h3 id="combined-catalog-held-out-scores">Combined-catalog held-out scores</h3>
+<p>Metric columns are percentages. Both runs have a prediction CSV for each test view and use the catalog’s ≤30 s test views. The source-level results show where the difference matters for deployment.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Held-out view</th>
+<th style="text-align: right;">Clips</th>
+<th style="text-align: right;">Turbo WER %</th>
+<th style="text-align: right;">Turbo raw CER %</th>
+<th style="text-align: right;">Turbo no-space CER %</th>
+<th style="text-align: right;">Seamless WER %</th>
+<th style="text-align: right;">Seamless raw CER %</th>
+<th style="text-align: right;">Seamless no-space CER %</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local Myanmar ASR</td>
+<td style="text-align: right;">193</td>
+<td style="text-align: right;">93.22</td>
+<td style="text-align: right;">51.14</td>
+<td style="text-align: right;">49.13</td>
+<td style="text-align: right;">46.19</td>
+<td style="text-align: right;">9.56</td>
+<td style="text-align: right;">6.64</td>
+</tr>
+<tr>
+<td>User study</td>
+<td style="text-align: right;">153</td>
+<td style="text-align: right;">98.86</td>
+<td style="text-align: right;">48.76</td>
+<td style="text-align: right;">44.87</td>
+<td style="text-align: right;">42.17</td>
+<td style="text-align: right;">7.05</td>
+<td style="text-align: right;">3.92</td>
+</tr>
+<tr>
+<td>UCSY</td>
+<td style="text-align: right;">1171</td>
+<td style="text-align: right;">74.64</td>
+<td style="text-align: right;">31.54</td>
+<td style="text-align: right;">31.43</td>
+<td style="text-align: right;">120.57</td>
+<td style="text-align: right;">25.13</td>
+<td style="text-align: right;">20.82</td>
+</tr>
+<tr>
+<td>FLEURS</td>
+<td style="text-align: right;">870</td>
+<td style="text-align: right;">98.98</td>
+<td style="text-align: right;">48.04</td>
+<td style="text-align: right;">48.14</td>
+<td style="text-align: right;">228.84</td>
+<td style="text-align: right;">19.74</td>
+<td style="text-align: right;">10.58</td>
+</tr>
+<tr>
+<td>YODAS</td>
+<td style="text-align: right;">129</td>
+<td style="text-align: right;">110.16</td>
+<td style="text-align: right;">122.21</td>
+<td style="text-align: right;">124.95</td>
+<td style="text-align: right;">158.82</td>
+<td style="text-align: right;">118.03</td>
+<td style="text-align: right;">117.27</td>
+</tr>
+</tbody>
+</table></div>
+<p>Seamless has lower no-space CER on four of five views, while Turbo has lower WER on FLEURS, UCSY and YODAS. Both models exceed 100% no-space CER on YODAS. WER is computed on whitespace-delimited tokens, and either error rate can exceed 100% when insertions are frequent. These are descriptive results given the dataset overlap and source differences above. The saved Turbo and Seamless notebook outputs show kernel crashes in the held-out cells. Later local evidence includes all five prediction files and score JSONs for both runs. <a href="../notebook/runs/whisper-turbo/full/karen-filtered/test_metrics.json">Turbo test metrics</a> · <a href="../notebook/runs/seamless/full/karen-filtered-no-layerdrop/test_metrics.json">Seamless test metrics</a> · <a href="../notebook/training_common.py">Scoring code</a></p>
+<h3 id="historical-thesis-comparison">Historical thesis comparison</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Historical model</th>
+<th style="text-align: right;">Reported test WER</th>
+<th style="text-align: right;">Reported test CER</th>
+<th style="text-align: right;">README training time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Whisper Large v3 Turbo</td>
+<td style="text-align: right;">53.50%</td>
+<td style="text-align: right;">34.78%</td>
+<td style="text-align: right;">159 min</td>
+</tr>
+<tr>
+<td>Dolphin / Whisper Large v2</td>
+<td style="text-align: right;">33.02%</td>
+<td style="text-align: right;">28.00%</td>
+<td style="text-align: right;">335 min</td>
+</tr>
+<tr>
+<td>SeamlessM4T v2 Large</td>
+<td style="text-align: right;">49.12%</td>
+<td style="text-align: right;">13.04%</td>
+<td style="text-align: right;">239 min</td>
+</tr>
+</tbody>
+</table></div>
+<p>These scores belong to the earlier research dataset and metric policy. The archived MLflow export records all three older runs as <code>FINISHED</code> and supplies 29 Turbo, 27 Dolphin and 22 Seamless validation CER points. The README runtimes align with <code>train_runtime</code> rounded to minutes. The historical chart instead shows 349 min for Dolphin and 242 min for Seamless, which match the export’s separate <code>training_time_min</code> field rounded to minutes. Historical test scores are reported results without the original prediction files for rescoring. <a href="../README.md#research-results">README</a> · <a href="REPRODUCIBILITY.md">Reproducibility note</a> · Git snapshot <code>ed97328</code>, <code>viz/mlflow_metrics.json</code> and <code>scripts/viz/presentation_charts.py</code>.</p>
+<h2 id="routes-and-entry-points">Routes and entry points</h2>
+<p>All commands are relative to the repository root. Listed hosts and ports are configured defaults or documented local routes.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Where to go</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Build the current catalog</td>
+<td><code>python scripts/data/build_combined_catalog.py --audio-data-root /path/to/audio-data</code> → <code>combined/myanmar_asr_all/</code>. <a href="../scripts/data/README.md">Data guide</a></td>
+</tr>
+<tr>
+<td>Train or resume the large models</td>
+<td>Open the selected <code>notebook/{whisper-turbo,dolphin,seamless}/train.ipynb</code>. Steps 3, 5, 7 and 8 cover preflight, labels, training/resume and held-out evaluation. Run evidence is under <code>notebook/runs/&lt;model&gt;/&lt;full-or-quick&gt;/&lt;run-label&gt;/</code>. <a href="../notebook/README.md">Notebook guide</a></td>
+</tr>
+<tr>
+<td>Train the small reference</td>
+<td>Open <a href="../notebook/whisper-small/train.ipynb">Whisper Small</a>. Step 9 does the pretrained baseline and fine-tuning, and step 10 runs held-out evaluation. Outputs go to <code>notebook/whisper-small/run_combined_{quick,full}/</code>.</td>
+</tr>
+<tr>
+<td>Track curves and artifacts</td>
+<td><code>docker compose -f services/mlflow-notebooks.compose.yml up -d</code> → <a href="http://127.0.0.1:5050">http://127.0.0.1:5050</a>. Experiment <code>myanmar-asr-notebooks</code>. Keep the same tracker and <code>mlflow_run_id.txt</code> when resuming. For a remote GPU kernel, use a reachable tracking URI or the documented SSH tunnel. <a href="../notebook/README.md#1-start-docker-mlflow">Tracker guide</a></td>
+</tr>
+<tr>
+<td>Run historical trainers and evaluators</td>
+<td><code>scripts/training/</code> takes a saved HF <code>DatasetDict</code>, or NeMo JSONL for Canary. <code>scripts/evaluation/quick_eval.py</code> and <code>evaluate_models.py</code> score separate script-trained models on the matching dataset. <a href="../scripts/training/README.md">Training guide</a> · <a href="../scripts/evaluation/README.md">Evaluation guide</a></td>
+</tr>
+<tr>
+<td>Inference API</td>
+<td><code>python scripts/deploy/inference_server.py</code>, default port <strong>8080</strong>. Set <code>SERVE_HOST=127.0.0.1</code> for local access and <code>WHISPER_TURBO_PATH=models/whisper-turbo-karen-filtered</code> to serve the local export. <a href="../scripts/deploy/inference_server.py">API source</a></td>
+</tr>
+<tr>
+<td>Inspect or call API routes</td>
+<td><code>GET /health</code> checks service state, <code>GET /models</code> lists configured keys, and <code>POST /transcribe?model=whisper-turbo</code> takes a multipart <code>file</code>. Keys are <code>whisper-small</code>, <code>whisper-turbo</code>, <code>whisper-baseline</code>, <code>dolphin</code> and <code>seamless</code>. FastAPI default interactive API documentation is <code>/docs</code>. <a href="../scripts/deploy/README.md">Deployment guide</a></td>
+</tr>
+<tr>
+<td>Run the demo</td>
+<td><code>streamlit run scripts/deploy/streamlit_app.py</code>. Local inference can load model weights, and cloud mode uses <code>CLOUD_INFERENCE_URL</code>. <a href="../scripts/deploy/streamlit_app.py">Streamlit source</a></td>
+</tr>
+<tr>
+<td>Build or publish research results</td>
+<td><code>python scripts/deploy/export_mlflow_results.py</code> → <code>web/results.json</code> → <code>python scripts/deploy/build_research_site.py</code> → <code>.vercel/output/static/</code>. The local preview in the guide uses port <strong>8765</strong>. Manual production command is <code>vercel deploy --prebuilt --prod</code>. <a href="../web/README.md">Research web guide</a></td>
+</tr>
+<tr>
+<td>Run on the K80 host</td>
+<td>Use the <a href="CentOS7_K80_Compatibility_Decision.md#vps-deployment-runbook">VPS runbook</a>. It includes the <code>myanmar-asr</code> systemd service, smoke tests and audio acceptance record.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The checked-out notebooks have <code>QUICK_RUN=False</code>. Use <code>QUICK_RUN=True</code> explicitly to run the small test configuration described by the notebook guides. The run labels in the status table reflect the actual notebook configuration and local directories.</p>
+<h2 id="technology-and-services">Technology and services</h2>
+<h3 id="runtime-and-libraries">Runtime and libraries</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Stack and role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Current notebook training</td>
+<td>Python/JupyterLab/IPykernel, CUDA PyTorch ≥2.6, Transformers 4.57.1, Datasets 4.3.0, Accelerate, Hugging Face Hub, SentencePiece/Protobuf, safetensors. Current large-model notebook outputs identify an RTX 5080 with 15.5 GiB visible VRAM. <a href="../notebook/requirements-training.txt">Training requirements</a></td>
+</tr>
+<tr>
+<td>Data and evaluation</td>
+<td>CSV and Hugging Face datasets/Arrow, NumPy, pandas, SoundFile, librosa, on-demand 16 kHz mono, jiwer 4.0.0 for notebook WER/CER, and Hugging Face evaluate in historical trainers. FFmpeg and openai-whisper support legacy pseudo-labeling. Matplotlib and seaborn support analyses. <a href="../scripts/data/README.md">Data guide</a> · <a href="../scripts/evaluation/README.md">Evaluation guide</a></td>
+</tr>
+<tr>
+<td>Fine-tuning</td>
+<td>Full large-model runs use batch size 1, gradient accumulation 16, 3 planned epochs, frozen encoder, gradient checkpointing, and generated validation. Turbo LR is <code>1e-5</code> with its decoder trainable. Dolphin and Seamless restrict training to two decoder layers at <code>1e-4</code> and <code>5e-5</code>, respectively. Seamless uses <code>mya</code> and disables decoder LayerDrop for its current run. Whisper Small uses <code>1e-5</code>, 500-update evals and 50-update recovery saves in full mode. <a href="../models/README.md">Model inventory</a> · <a href="../notebook/whisper-small/README.md">Small guide</a></td>
+</tr>
+<tr>
+<td>Training recovery</td>
+<td>Large runs evaluate every 250 full-mode updates, with extra saves every 50 full-mode steps, after 15 minutes or just before eval. Recovery validates trainer step, optimizer/scheduler/RNG archive CRCs and model headers, then reuses the saved run ID and configuration. PowerShell can start a headless notebook through Windows Task Scheduler on logon. <a href="../notebook/training_common.py">Shared helper</a> · <a href="../scripts/infra/autoresume_train.ps1">Windows resume script</a></td>
+</tr>
+<tr>
+<td>Historical accelerator stack</td>
+<td>Vast.ai RTX 4090 24 GiB, bf16, PyTorch 2.5.1 / CUDA 12.1, Transformers 5.2.0, MLflow and TensorBoard. Canary experiment uses NeMo and PyTorch Lightning. Apple Silicon/MPS appears in the original local workflow and legacy VOA pseudo-labeling. <a href="../README.md#research-results">Research README</a> · <a href="../scripts/training/README.md">Training guide</a></td>
+</tr>
+<tr>
+<td>K80 compatibility</td>
+<td>CentOS 7, CUDA 11.4 host driver environment, Python 3.10, PyTorch 1.12.1+cu113 wheel, Transformers 4.46.3 and float32 on K80. <a href="../requirements-k80.txt">Pinned requirements</a> · <a href="CentOS7_K80_Compatibility_Decision.md">Runbook</a></td>
+</tr>
+<tr>
+<td>App and release</td>
+<td>FastAPI, Uvicorn and python-multipart serve audio uploads. Streamlit and requests support the demo. Static HTML/CSS/JavaScript reads the JSON export for Vercel. Git and GitHub retain code history. <a href="../scripts/deploy/README.md">Deploy guide</a> · <a href="../web/README.md">Research web guide</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="service-inventory">Service inventory</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Role and configured route</th>
+<th>Evidence of use or status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JupyterLab and IPykernel</td>
+<td>Runs notebook code on a local or remote GPU host, outside tracker containers</td>
+<td>Current notebooks include saved execution and GPU records.</td>
+</tr>
+<tr>
+<td>Docker Engine / Compose and GHCR</td>
+<td>Compose launches local services. Both trackers use <code>ghcr.io/mlflow/mlflow:v2.19.0</code>.</td>
+<td>Service definitions exist. Local Docker status inspection was denied.</td>
+</tr>
+<tr>
+<td>Notebook MLflow and SQLite</td>
+<td><code>127.0.0.1:5050</code> by default → container 5000. SQLite metadata and proxied artifacts in <code>mlflow_notebook_data</code>. Notebook client is <code>mlflow-skinny==2.19.0</code>.</td>
+<td>Local run IDs and configs exist. Live run statuses and artifact uploads were not verified.</td>
+</tr>
+<tr>
+<td>Full-stack MLflow and SQLite</td>
+<td>Host <strong>5050</strong> → container 5050. SQLite metadata in <code>mlflow_data</code>, S3 artifact root in MinIO.</td>
+<td>Historical tracking is evidenced by the archived export. This Compose instance’s live state is unverified.</td>
+</tr>
+<tr>
+<td>MinIO S3 and console</td>
+<td>Host <strong>9002</strong> → S3 API <strong>9000</strong> in Docker. Web console <strong>9001</strong>. Stores audio and full-stack MLflow artifacts.</td>
+<td>Initial March commit history records a MinIO upload. Current bucket contents and uptime are unverified.</td>
+</tr>
+<tr>
+<td>MinIO Client initializer</td>
+<td>One-shot <code>minio-init</code> creates <code>mlflow-artifacts</code> and <code>myanmar-asr-data</code>.</td>
+<td>Optional Compose component.</td>
+</tr>
+<tr>
+<td>Label Studio</td>
+<td>Host <strong>8081</strong> → container 8080, with mounted audio exports and PostgreSQL</td>
+<td>Annotation project and upload scripts exist. Review task count is unverified.</td>
+</tr>
+<tr>
+<td>PostgreSQL 15</td>
+<td>Host and container <strong>5432</strong>, Label Studio database and dependency</td>
+<td>Optional Compose component. MLflow metadata uses SQLite.</td>
+</tr>
+<tr>
+<td>Argilla and Elasticsearch storage</td>
+<td>Host and container <strong>6900</strong>, dataset feedback and transcript review. Quickstart image has its own PostgreSQL and Elasticsearch persistence mounts.</td>
+<td>March history adds dataset setup. Current review jobs and store state are unverified.</td>
+</tr>
+<tr>
+<td>Redis 7</td>
+<td>Host and container <strong>6379</strong>, provisioned for tasks/caching</td>
+<td>Compose declares it. Active integration with current notebook or annotation flows is unverified.</td>
+</tr>
+<tr>
+<td>Hugging Face Hub</td>
+<td>Downloads pretrained model revisions and FLEURS, YODAS and VOA mirrors. Optional model/data publication is available from legacy scripts.</td>
+<td>Recorded model revisions and audio/catalog provenance show consumption. Current publication status is unverified.</td>
+</tr>
+<tr>
+<td>OpenSLR and original recording sources</td>
+<td>OpenSLR-80 in historical data, local ASR/UCSY mappings and downloaded sources in current data</td>
+<td>Provenance in catalog and archived report.</td>
+</tr>
+<tr>
+<td>Vast.ai and SSH/rsync</td>
+<td>Historical GPU rentals, dataset sync, remote logging and result retrieval</td>
+<td>RTX 4090 research runs are reported. Helper launch paths still assume older flattened layouts. No current instance was verified.</td>
+</tr>
+<tr>
+<td>FastAPI/Uvicorn and Streamlit</td>
+<td>GPU/CPU HTTP transcription on <strong>8080</strong>, independently launched demo, with optional MLflow views</td>
+<td>Code and model files exist. Live API, demo and request execution are unverified.</td>
+</tr>
+<tr>
+<td>Vercel</td>
+<td>Prebuilt static research site. The tracker is contacted by the exporter before deployment.</td>
+<td>Empty checked-in JSON and manual deployment flow. Live publisher and deployment status are unverified.</td>
+</tr>
+<tr>
+<td>GitHub Actions and Dependabot</td>
+<td>Historical CI/results deployment workflows and presentation dependency branches</td>
+<td>Workflow files were removed in <code>6827583</code>. Five dependency-update commits remain visible in local remote refs.</td>
+</tr>
+<tr>
+<td>Windows Task Scheduler and CentOS systemd</td>
+<td>Optional unattended resume after power loss and service startup on a K80 VPS</td>
+<td>Automation script and service template exist. Their host registration or uptime is unverified.</td>
+</tr>
+<tr>
+<td>Historical presentation bundle</td>
+<td>Next.js 15, React 19, Tailwind, Framer Motion and PPTX export tooling. Docker, Nginx and Supervisor served slides at <code>/</code> and proxied Streamlit at <code>/demo/</code>.</td>
+<td>Historical Git evidence. The current research site has its own static stack.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../services/docker-compose.yml">Compose services</a> · <a href="../services/mlflow-notebooks.compose.yml">Notebook tracker</a> · <a href="../scripts/infra/README.md">Infrastructure scripts</a> · <a href="../web/README.md">Research site</a> · Historical bundle in Git snapshot <code>ed97328</code>.</p>
+<h2 id="route-to-the-next-milestone">Route to the next milestone</h2>
+<p>This sequence is inferred from the available evidence. It is a proposed release path.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Milestone</th>
+<th>Evidence that closes it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Reconcile local and MLflow records</td>
+<td>On the training host, match each local run ID to the tracker. Check the run status, metric histories, <code>configuration/run.json</code>, and <code>metrics/test_metrics.json</code> for Turbo and Seamless. Keep the training step evidence with the results.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Close the remaining comparison gaps</td>
+<td>Decide whether to continue the partial Dolphin run or record it as stopped, using the saved validation trajectory and sample review. Run the Whisper Small baseline and quick check before any full reference run. Record Seamless as an evaluated partial-budget run unless the planned budget is completed.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Pick a deployment candidate</td>
+<td>Compare CER/WER by source, audit YODAS captions and overlapping groups, and review representative Burmese transcripts. Test the chosen export on the serving host with API health, known audio and latency/memory measurements. Apply the separate K80 checklist if that host is a target.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Publish the research snapshot</td>
+<td>Re-export eligible finished runs, verify the static page includes the approved results, then build and publish through the manual Vercel route. Confirm the hosted page displays the expected snapshot.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="milestones-and-record-history">Milestones and record history</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Milestone</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 Mar 2026</td>
+<td>Early training report documents the public-source dataset, full-model Turbo v2 baseline and frozen-encoder v3 experiment. At step 546, v3 validation CER reached 64.89% on the earlier dataset.</td>
+<td><code>docs/Myanmar_ASR_Training_Progress_Report.md</code> in the historical Git tree</td>
+</tr>
+<tr>
+<td>3 Mar 2026</td>
+<td>Original toolkit lands with training, data preparation, local services, Streamlit and Docker presentation. The original M5 plan covered setup, containers, data, visualization, local demo, Vast.ai and advanced model experiments.</td>
+<td><code>579ebd6</code> through <code>223c17f</code></td>
+</tr>
+<tr>
+<td>Mar–May 2026</td>
+<td>Presentation and dependency maintenance. Thesis artifacts record three complete historical model runs. Run timestamps are not inferred from commit dates.</td>
+<td>Presentation refs and archived MLflow export</td>
+</tr>
+<tr>
+<td>29–30 Oct 2026</td>
+<td>K80 compatibility and public research cleanup. Repository reorganized, and Whisper Small became the local-data notebook entry point.</td>
+<td><code>ed97328</code>, <code>42f017e</code>, <code>3ba1393</code>, <code>60948c6</code></td>
+</tr>
+<tr>
+<td>4–9 Nov 2026</td>
+<td>Whisper Small work adds lower-memory settings, full-dataset training, checkpoint updates and corrupted-archive fallback. Combined catalog and the three larger model notebooks share tracking support.</td>
+<td><code>3fb34d2</code> through <code>f3af1a5</code></td>
+</tr>
+<tr>
+<td>11–13 Nov 2026</td>
+<td>Shared MLflow and research web experiments. A Seamless failure is recorded, generated results are removed, and its checkpoint cadence is changed.</td>
+<td><code>4b672e1</code> through <code>a5b6a3a</code></td>
+</tr>
+<tr>
+<td>25–27 Nov 2026</td>
+<td>Saved-run and checkpoint problems are addressed. Seamless restores 250-step evaluation compatibility, CI/CD is removed, and extra saves plus disk flushing are added for power loss.</td>
+<td><code>bbbdc2b</code> through <code>0a33f0e</code></td>
+</tr>
+<tr>
+<td>11 Dec 2026</td>
+<td>Latest committed change adjusts MLflow endpoints and notebook helpers.</td>
+<td><code>80dd2b9</code></td>
+</tr>
+<tr>
+<td>12 Dec 2026</td>
+<td>Workspace audit finds full Turbo, partial-budget Seamless with held-out results, and resumable Dolphin checkpoints. Local model documentation and two notebooks have work in progress.</td>
+<td>Ignored run artifacts, checked-out code and working-tree changes</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="evidence-scope-and-verification">Evidence scope and verification</h3>
+<ul>
+<li>The local clone is not shallow. The commit appendix covers all <strong>43 commits reachable from local refs</strong>, including experimental and Dependabot refs. <code>main</code> and the local remote-tracking ref <code>origin/main</code> resolve to <code>80dd2b9</code>. Remote freshness was unverified.</li>
+<li>Before the report, the working tree had changes to <code>.gitignore</code>, the Dolphin and Seamless notebooks, and untracked <code>models/README.md</code>. Data, weights and runs live in ignored paths. Report references to ignored paths require this workspace or a copy of the corresponding run artifacts.</li>
+<li>The repository unittest run executed <strong>32 tests with three failures</strong>. All three failures come from the clean-notebook assertion because Turbo, Dolphin and Seamless have saved outputs. A separate syntax check compiled the code cells from all four notebooks. The suite did not train a full model or exercise a production endpoint. No pre-existing files were changed for this report.</li>
+<li>The repository checkpoint finder structurally validated Turbo steps 2,892 and 10 (full and quick), Seamless step 1,750 and Dolphin step 999. No GPU model or optimizer state was restored. WER and both CER variants were recomputed from all ten local prediction CSVs and matched the JSON to within <code>1e-9</code> percentage points. The two models used the same ordered sample IDs and references in each of the five views.</li>
+<li>All five saved notebook configurations match the SHA-256 of the local catalog summary and seven duration-view manifests. They record bf16 training, pinned model revisions and run-specific selection hashes.</li>
+<li>Service checks were blocked by local socket/permission restrictions. The report uses repository definitions, saved outputs, historical Git artifacts and the local files inspected on disk. It cannot enumerate runs that exist only in a live tracker or separate archive.</li>
+</ul>
+<h2 id="recorded-validation-points">Recorded validation points</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th style="text-align: right;">Step</th>
+<th>Train loss</th>
+<th>Validation loss</th>
+<th style="text-align: right;">WER %</th>
+<th style="text-align: right;">Raw CER %</th>
+<th style="text-align: right;">No-space CER %</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">250</td>
+<td>—</td>
+<td>2.1332</td>
+<td style="text-align: right;">114.81</td>
+<td style="text-align: right;">106.92</td>
+<td style="text-align: right;">111.00</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">500</td>
+<td>—</td>
+<td>1.8331</td>
+<td style="text-align: right;">95.25</td>
+<td style="text-align: right;">73.06</td>
+<td style="text-align: right;">75.43</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">750</td>
+<td>—</td>
+<td>1.7390</td>
+<td style="text-align: right;">92.70</td>
+<td style="text-align: right;">50.00</td>
+<td style="text-align: right;">50.63</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">1000</td>
+<td>—</td>
+<td>1.7021</td>
+<td style="text-align: right;">87.46</td>
+<td style="text-align: right;">42.05</td>
+<td style="text-align: right;">42.21</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">1250</td>
+<td>—</td>
+<td>1.6824</td>
+<td style="text-align: right;">87.28</td>
+<td style="text-align: right;">41.16</td>
+<td style="text-align: right;">41.22</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">1500</td>
+<td>—</td>
+<td>1.6681</td>
+<td style="text-align: right;">85.20</td>
+<td style="text-align: right;">39.21</td>
+<td style="text-align: right;">39.21</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">1750</td>
+<td>—</td>
+<td>1.6551</td>
+<td style="text-align: right;">82.52</td>
+<td style="text-align: right;">34.48</td>
+<td style="text-align: right;">34.28</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">2000</td>
+<td>—</td>
+<td>1.6497</td>
+<td style="text-align: right;">82.50</td>
+<td style="text-align: right;">36.53</td>
+<td style="text-align: right;">36.58</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">2250</td>
+<td>—</td>
+<td>1.6441</td>
+<td style="text-align: right;">83.09</td>
+<td style="text-align: right;">36.22</td>
+<td style="text-align: right;">36.18</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">2500</td>
+<td>—</td>
+<td>1.6416</td>
+<td style="text-align: right;">81.77</td>
+<td style="text-align: right;">34.50</td>
+<td style="text-align: right;">34.22</td>
+</tr>
+<tr>
+<td>Turbo full</td>
+<td style="text-align: right;">2750</td>
+<td>—</td>
+<td>1.6401</td>
+<td style="text-align: right;">82.75</td>
+<td style="text-align: right;">35.28</td>
+<td style="text-align: right;">35.06</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">250</td>
+<td>—</td>
+<td>3.5311</td>
+<td style="text-align: right;">143.97</td>
+<td style="text-align: right;">31.04</td>
+<td style="text-align: right;">24.00</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">500</td>
+<td>—</td>
+<td>3.1424</td>
+<td style="text-align: right;">127.02</td>
+<td style="text-align: right;">25.50</td>
+<td style="text-align: right;">19.41</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">750</td>
+<td>—</td>
+<td>3.0511</td>
+<td style="text-align: right;">116.56</td>
+<td style="text-align: right;">21.72</td>
+<td style="text-align: right;">16.24</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">1000</td>
+<td>—</td>
+<td>3.0191</td>
+<td style="text-align: right;">115.06</td>
+<td style="text-align: right;">21.38</td>
+<td style="text-align: right;">15.94</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">1250</td>
+<td>—</td>
+<td>2.9725</td>
+<td style="text-align: right;">107.60</td>
+<td style="text-align: right;">21.10</td>
+<td style="text-align: right;">16.29</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">1500</td>
+<td>—</td>
+<td>2.9509</td>
+<td style="text-align: right;">103.83</td>
+<td style="text-align: right;">21.35</td>
+<td style="text-align: right;">16.91</td>
+</tr>
+<tr>
+<td>Seamless full-mode</td>
+<td style="text-align: right;">1750</td>
+<td>—</td>
+<td>2.9362</td>
+<td style="text-align: right;">100.80</td>
+<td style="text-align: right;">21.65</td>
+<td style="text-align: right;">17.50</td>
+</tr>
+<tr>
+<td>Dolphin full-mode</td>
+<td style="text-align: right;">250</td>
+<td>—</td>
+<td>2.1121</td>
+<td style="text-align: right;">101.09</td>
+<td style="text-align: right;">179.83</td>
+<td style="text-align: right;">194.91</td>
+</tr>
+<tr>
+<td>Dolphin full-mode</td>
+<td style="text-align: right;">500</td>
+<td>—</td>
+<td>1.9170</td>
+<td style="text-align: right;">96.96</td>
+<td style="text-align: right;">175.43</td>
+<td style="text-align: right;">190.11</td>
+</tr>
+<tr>
+<td>Dolphin full-mode</td>
+<td style="text-align: right;">750</td>
+<td>—</td>
+<td>1.8337</td>
+<td style="text-align: right;">103.89</td>
+<td style="text-align: right;">164.34</td>
+<td style="text-align: right;">176.42</td>
+</tr>
+<tr>
+<td>Turbo quick</td>
+<td style="text-align: right;">5</td>
+<td>—</td>
+<td>3.3396</td>
+<td style="text-align: right;">636.63</td>
+<td style="text-align: right;">272.39</td>
+<td style="text-align: right;">234.74</td>
+</tr>
+<tr>
+<td>Turbo quick</td>
+<td style="text-align: right;">10</td>
+<td>—</td>
+<td>3.0431</td>
+<td style="text-align: right;">100.00</td>
+<td style="text-align: right;">212.68</td>
+<td style="text-align: right;">235.99</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="historical-validation-export">Historical validation export</h3>
+<p>These validation series use the historical CER definition and the recorded optimizer step. Fields are paired by step where the historical export supplies them. This preserves the historical measurements without merging them into the current notebook curves.</p>
+<h4 id="whisper-turbo-v3">Whisper Turbo v3</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Step</th>
+<th style="text-align: right;">WER %</th>
+<th style="text-align: right;">CER %</th>
+<th>Validation loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">182</td>
+<td style="text-align: right;">99.91</td>
+<td style="text-align: right;">87.62</td>
+<td>1.8963</td>
+</tr>
+<tr>
+<td style="text-align: right;">364</td>
+<td style="text-align: right;">97.17</td>
+<td style="text-align: right;">67.41</td>
+<td>1.6968</td>
+</tr>
+<tr>
+<td style="text-align: right;">546</td>
+<td style="text-align: right;">101.16</td>
+<td style="text-align: right;">64.89</td>
+<td>1.6448</td>
+</tr>
+<tr>
+<td style="text-align: right;">728</td>
+<td style="text-align: right;">89.91</td>
+<td style="text-align: right;">52.74</td>
+<td>1.6184</td>
+</tr>
+<tr>
+<td style="text-align: right;">910</td>
+<td style="text-align: right;">87.85</td>
+<td style="text-align: right;">50.29</td>
+<td>1.5921</td>
+</tr>
+<tr>
+<td style="text-align: right;">1092</td>
+<td style="text-align: right;">83.08</td>
+<td style="text-align: right;">48.32</td>
+<td>1.5764</td>
+</tr>
+<tr>
+<td style="text-align: right;">1274</td>
+<td style="text-align: right;">81.49</td>
+<td style="text-align: right;">46.62</td>
+<td>1.5668</td>
+</tr>
+<tr>
+<td style="text-align: right;">1456</td>
+<td style="text-align: right;">79.86</td>
+<td style="text-align: right;">44.82</td>
+<td>1.5543</td>
+</tr>
+<tr>
+<td style="text-align: right;">1638</td>
+<td style="text-align: right;">78.57</td>
+<td style="text-align: right;">44.47</td>
+<td>1.5438</td>
+</tr>
+<tr>
+<td style="text-align: right;">1820</td>
+<td style="text-align: right;">76.26</td>
+<td style="text-align: right;">43.72</td>
+<td>1.5263</td>
+</tr>
+<tr>
+<td style="text-align: right;">2002</td>
+<td style="text-align: right;">72.35</td>
+<td style="text-align: right;">42.96</td>
+<td>1.5176</td>
+</tr>
+<tr>
+<td style="text-align: right;">2184</td>
+<td style="text-align: right;">71.15</td>
+<td style="text-align: right;">41.81</td>
+<td>1.5067</td>
+</tr>
+<tr>
+<td style="text-align: right;">2366</td>
+<td style="text-align: right;">66.85</td>
+<td style="text-align: right;">40.10</td>
+<td>1.5008</td>
+</tr>
+<tr>
+<td style="text-align: right;">2548</td>
+<td style="text-align: right;">65.35</td>
+<td style="text-align: right;">39.97</td>
+<td>1.4913</td>
+</tr>
+<tr>
+<td style="text-align: right;">2730</td>
+<td style="text-align: right;">64.62</td>
+<td style="text-align: right;">38.79</td>
+<td>1.4836</td>
+</tr>
+<tr>
+<td style="text-align: right;">2912</td>
+<td style="text-align: right;">62.73</td>
+<td style="text-align: right;">38.46</td>
+<td>1.4771</td>
+</tr>
+<tr>
+<td style="text-align: right;">3094</td>
+<td style="text-align: right;">60.37</td>
+<td style="text-align: right;">37.65</td>
+<td>1.4746</td>
+</tr>
+<tr>
+<td style="text-align: right;">3276</td>
+<td style="text-align: right;">59.25</td>
+<td style="text-align: right;">37.29</td>
+<td>1.4706</td>
+</tr>
+<tr>
+<td style="text-align: right;">3458</td>
+<td style="text-align: right;">57.92</td>
+<td style="text-align: right;">37.06</td>
+<td>1.4693</td>
+</tr>
+<tr>
+<td style="text-align: right;">3640</td>
+<td style="text-align: right;">55.82</td>
+<td style="text-align: right;">36.79</td>
+<td>1.4673</td>
+</tr>
+<tr>
+<td style="text-align: right;">3822</td>
+<td style="text-align: right;">54.96</td>
+<td style="text-align: right;">36.53</td>
+<td>1.4689</td>
+</tr>
+<tr>
+<td style="text-align: right;">4004</td>
+<td style="text-align: right;">56.98</td>
+<td style="text-align: right;">36.81</td>
+<td>1.4661</td>
+</tr>
+<tr>
+<td style="text-align: right;">4186</td>
+<td style="text-align: right;">56.25</td>
+<td style="text-align: right;">36.84</td>
+<td>1.4676</td>
+</tr>
+<tr>
+<td style="text-align: right;">4368</td>
+<td style="text-align: right;">54.49</td>
+<td style="text-align: right;">36.00</td>
+<td>1.4673</td>
+</tr>
+<tr>
+<td style="text-align: right;">4550</td>
+<td style="text-align: right;">55.99</td>
+<td style="text-align: right;">36.45</td>
+<td>1.4685</td>
+</tr>
+<tr>
+<td style="text-align: right;">4732</td>
+<td style="text-align: right;">55.30</td>
+<td style="text-align: right;">36.30</td>
+<td>1.4684</td>
+</tr>
+<tr>
+<td style="text-align: right;">4914</td>
+<td style="text-align: right;">56.85</td>
+<td style="text-align: right;">36.54</td>
+<td>1.4693</td>
+</tr>
+<tr>
+<td style="text-align: right;">5096</td>
+<td style="text-align: right;">56.25</td>
+<td style="text-align: right;">36.41</td>
+<td>1.4695</td>
+</tr>
+<tr>
+<td style="text-align: right;">5278</td>
+<td style="text-align: right;">56.76</td>
+<td style="text-align: right;">36.57</td>
+<td>1.4697</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="dolphin-whisper-large-v2">Dolphin (Whisper-large-v2)</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Step</th>
+<th style="text-align: right;">WER %</th>
+<th style="text-align: right;">CER %</th>
+<th>Validation loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">243</td>
+<td style="text-align: right;">89.61</td>
+<td style="text-align: right;">53.11</td>
+<td>1.6529</td>
+</tr>
+<tr>
+<td style="text-align: right;">486</td>
+<td style="text-align: right;">81.11</td>
+<td style="text-align: right;">48.02</td>
+<td>1.5831</td>
+</tr>
+<tr>
+<td style="text-align: right;">729</td>
+<td style="text-align: right;">74.24</td>
+<td style="text-align: right;">43.14</td>
+<td>1.5486</td>
+</tr>
+<tr>
+<td style="text-align: right;">972</td>
+<td style="text-align: right;">71.96</td>
+<td style="text-align: right;">41.54</td>
+<td>1.5151</td>
+</tr>
+<tr>
+<td style="text-align: right;">1215</td>
+<td style="text-align: right;">64.36</td>
+<td style="text-align: right;">38.34</td>
+<td>1.4975</td>
+</tr>
+<tr>
+<td style="text-align: right;">1458</td>
+<td style="text-align: right;">64.28</td>
+<td style="text-align: right;">37.64</td>
+<td>1.4868</td>
+</tr>
+<tr>
+<td style="text-align: right;">1701</td>
+<td style="text-align: right;">58.95</td>
+<td style="text-align: right;">35.66</td>
+<td>1.4769</td>
+</tr>
+<tr>
+<td style="text-align: right;">1944</td>
+<td style="text-align: right;">57.92</td>
+<td style="text-align: right;">36.04</td>
+<td>1.4713</td>
+</tr>
+<tr>
+<td style="text-align: right;">2187</td>
+<td style="text-align: right;">55.35</td>
+<td style="text-align: right;">34.73</td>
+<td>1.4723</td>
+</tr>
+<tr>
+<td style="text-align: right;">2430</td>
+<td style="text-align: right;">51.57</td>
+<td style="text-align: right;">34.21</td>
+<td>1.4631</td>
+</tr>
+<tr>
+<td style="text-align: right;">2673</td>
+<td style="text-align: right;">50.45</td>
+<td style="text-align: right;">33.53</td>
+<td>1.4637</td>
+</tr>
+<tr>
+<td style="text-align: right;">2916</td>
+<td style="text-align: right;">48.30</td>
+<td style="text-align: right;">32.99</td>
+<td>1.4581</td>
+</tr>
+<tr>
+<td style="text-align: right;">3159</td>
+<td style="text-align: right;">48.91</td>
+<td style="text-align: right;">33.13</td>
+<td>1.4613</td>
+</tr>
+<tr>
+<td style="text-align: right;">3402</td>
+<td style="text-align: right;">45.90</td>
+<td style="text-align: right;">32.36</td>
+<td>1.4564</td>
+</tr>
+<tr>
+<td style="text-align: right;">3645</td>
+<td style="text-align: right;">42.89</td>
+<td style="text-align: right;">31.81</td>
+<td>1.4552</td>
+</tr>
+<tr>
+<td style="text-align: right;">3888</td>
+<td style="text-align: right;">41.31</td>
+<td style="text-align: right;">31.12</td>
+<td>1.4529</td>
+</tr>
+<tr>
+<td style="text-align: right;">4131</td>
+<td style="text-align: right;">39.97</td>
+<td style="text-align: right;">30.79</td>
+<td>1.4508</td>
+</tr>
+<tr>
+<td style="text-align: right;">4374</td>
+<td style="text-align: right;">39.42</td>
+<td style="text-align: right;">31.08</td>
+<td>1.4508</td>
+</tr>
+<tr>
+<td style="text-align: right;">4617</td>
+<td style="text-align: right;">37.48</td>
+<td style="text-align: right;">29.75</td>
+<td>1.4481</td>
+</tr>
+<tr>
+<td style="text-align: right;">4860</td>
+<td style="text-align: right;">38.43</td>
+<td style="text-align: right;">29.97</td>
+<td>1.4483</td>
+</tr>
+<tr>
+<td style="text-align: right;">5103</td>
+<td style="text-align: right;">37.23</td>
+<td style="text-align: right;">29.61</td>
+<td>1.4487</td>
+</tr>
+<tr>
+<td style="text-align: right;">5346</td>
+<td style="text-align: right;">34.95</td>
+<td style="text-align: right;">29.55</td>
+<td>1.4494</td>
+</tr>
+<tr>
+<td style="text-align: right;">5589</td>
+<td style="text-align: right;">36.15</td>
+<td style="text-align: right;">29.68</td>
+<td>1.4490</td>
+</tr>
+<tr>
+<td style="text-align: right;">5832</td>
+<td style="text-align: right;">35.85</td>
+<td style="text-align: right;">29.95</td>
+<td>1.4494</td>
+</tr>
+<tr>
+<td style="text-align: right;">6075</td>
+<td style="text-align: right;">36.20</td>
+<td style="text-align: right;">29.98</td>
+<td>1.4505</td>
+</tr>
+<tr>
+<td style="text-align: right;">6318</td>
+<td style="text-align: right;">35.29</td>
+<td style="text-align: right;">29.49</td>
+<td>1.4511</td>
+</tr>
+<tr>
+<td style="text-align: right;">6561</td>
+<td style="text-align: right;">35.17</td>
+<td style="text-align: right;">29.58</td>
+<td>1.4515</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="seamlessm4t-v2-large">SeamlessM4T v2 Large</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Step</th>
+<th style="text-align: right;">WER %</th>
+<th style="text-align: right;">CER %</th>
+<th>Validation loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">364</td>
+<td style="text-align: right;">87.87</td>
+<td style="text-align: right;">21.54</td>
+<td>2.7337</td>
+</tr>
+<tr>
+<td style="text-align: right;">546</td>
+<td style="text-align: right;">63.15</td>
+<td style="text-align: right;">17.30</td>
+<td>2.5314</td>
+</tr>
+<tr>
+<td style="text-align: right;">728</td>
+<td style="text-align: right;">60.82</td>
+<td style="text-align: right;">17.04</td>
+<td>2.4319</td>
+</tr>
+<tr>
+<td style="text-align: right;">910</td>
+<td style="text-align: right;">59.70</td>
+<td style="text-align: right;">15.49</td>
+<td>2.3644</td>
+</tr>
+<tr>
+<td style="text-align: right;">1092</td>
+<td style="text-align: right;">56.79</td>
+<td style="text-align: right;">15.11</td>
+<td>2.3145</td>
+</tr>
+<tr>
+<td style="text-align: right;">1274</td>
+<td style="text-align: right;">56.17</td>
+<td style="text-align: right;">15.05</td>
+<td>2.2662</td>
+</tr>
+<tr>
+<td style="text-align: right;">1456</td>
+<td style="text-align: right;">54.05</td>
+<td style="text-align: right;">14.50</td>
+<td>2.2320</td>
+</tr>
+<tr>
+<td style="text-align: right;">1638</td>
+<td style="text-align: right;">53.76</td>
+<td style="text-align: right;">14.24</td>
+<td>2.2029</td>
+</tr>
+<tr>
+<td style="text-align: right;">1820</td>
+<td style="text-align: right;">53.72</td>
+<td style="text-align: right;">14.10</td>
+<td>2.1752</td>
+</tr>
+<tr>
+<td style="text-align: right;">2002</td>
+<td style="text-align: right;">52.43</td>
+<td style="text-align: right;">13.72</td>
+<td>2.1545</td>
+</tr>
+<tr>
+<td style="text-align: right;">2184</td>
+<td style="text-align: right;">52.01</td>
+<td style="text-align: right;">13.49</td>
+<td>2.1286</td>
+</tr>
+<tr>
+<td style="text-align: right;">2366</td>
+<td style="text-align: right;">51.18</td>
+<td style="text-align: right;">16.00</td>
+<td>2.1078</td>
+</tr>
+<tr>
+<td style="text-align: right;">2548</td>
+<td style="text-align: right;">50.93</td>
+<td style="text-align: right;">13.25</td>
+<td>2.0902</td>
+</tr>
+<tr>
+<td style="text-align: right;">2730</td>
+<td style="text-align: right;">49.44</td>
+<td style="text-align: right;">13.27</td>
+<td>2.0754</td>
+</tr>
+<tr>
+<td style="text-align: right;">2912</td>
+<td style="text-align: right;">49.77</td>
+<td style="text-align: right;">13.19</td>
+<td>2.0654</td>
+</tr>
+<tr>
+<td style="text-align: right;">3094</td>
+<td style="text-align: right;">48.53</td>
+<td style="text-align: right;">12.60</td>
+<td>2.0559</td>
+</tr>
+<tr>
+<td style="text-align: right;">3276</td>
+<td style="text-align: right;">47.99</td>
+<td style="text-align: right;">12.68</td>
+<td>2.0482</td>
+</tr>
+<tr>
+<td style="text-align: right;">3458</td>
+<td style="text-align: right;">49.11</td>
+<td style="text-align: right;">12.95</td>
+<td>2.0430</td>
+</tr>
+<tr>
+<td style="text-align: right;">3640</td>
+<td style="text-align: right;">48.32</td>
+<td style="text-align: right;">12.67</td>
+<td>2.0365</td>
+</tr>
+<tr>
+<td style="text-align: right;">3822</td>
+<td style="text-align: right;">48.19</td>
+<td style="text-align: right;">12.56</td>
+<td>2.0340</td>
+</tr>
+<tr>
+<td style="text-align: right;">4004</td>
+<td style="text-align: right;">48.90</td>
+<td style="text-align: right;">12.99</td>
+<td>2.0312</td>
+</tr>
+<tr>
+<td style="text-align: right;">4186</td>
+<td style="text-align: right;">48.65</td>
+<td style="text-align: right;">13.02</td>
+<td>2.0295</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="complete-git-commit-ledger">Complete Git commit ledger</h2>
+<p>Commit dates are Git author dates. The notes retain all visible commits, including those reachable through locally recorded side branches.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Commit</th>
+<th>Recorded change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-11</td>
+<td><code>80dd2b9</code></td>
+<td>fix: mlflow endpoints and func adjusment in teaining notebook</td>
+</tr>
+<tr>
+<td>2026-11-27</td>
+<td><code>0a33f0e</code></td>
+<td>feat: protection on the electricity cutoff problem based on myanmar situation</td>
+</tr>
+<tr>
+<td>2026-11-27</td>
+<td><code>a690211</code></td>
+<td>fix: save checkpoint after each step</td>
+</tr>
+<tr>
+<td>2026-11-27</td>
+<td><code>d707af0</code></td>
+<td>break: while saving the checkpoint 500</td>
+</tr>
+<tr>
+<td>2026-11-25</td>
+<td><code>6827583</code></td>
+<td>chore: remove CI/CD workflows</td>
+</tr>
+<tr>
+<td>2026-11-25</td>
+<td><code>64a5ac5</code></td>
+<td>fix(seamless): restore EVAL_SAVE_STEPS=250 to resume baseline</td>
+</tr>
+<tr>
+<td>2026-11-25</td>
+<td><code>bbbdc2b</code></td>
+<td>bug: tracked-run error with the saved checkpoint</td>
+</tr>
+<tr>
+<td>2026-11-13</td>
+<td><code>a5b6a3a</code></td>
+<td>Merge branch 'main' of https://github.com/Hein-HtetSan/myanmar-asr</td>
+</tr>
+<tr>
+<td>2026-11-13</td>
+<td><code>568cc74</code></td>
+<td>save the checkpoint after each 100 instead of 250</td>
+</tr>
+<tr>
+<td>2026-11-13</td>
+<td><code>fcdcd60</code></td>
+<td>remove research result</td>
+</tr>
+<tr>
+<td>2026-11-13</td>
+<td><code>130fe2f</code></td>
+<td>fix: check and format</td>
+</tr>
+<tr>
+<td>2026-11-13</td>
+<td><code>35d63d3</code></td>
+<td>trained seamless m4t failed</td>
+</tr>
+<tr>
+<td>2026-11-11</td>
+<td><code>25b652d</code></td>
+<td>update: research web result page</td>
+</tr>
+<tr>
+<td>2026-11-11</td>
+<td><code>b058616</code></td>
+<td>udpate wishper-small train notebook and ci, cd for research research</td>
+</tr>
+<tr>
+<td>2026-11-11</td>
+<td><code>ee2a915</code></td>
+<td>fix: remove unnecessary cache file and update trianing with mlflow tracking"</td>
+</tr>
+<tr>
+<td>2026-11-11</td>
+<td><code>4b672e1</code></td>
+<td>feat: exp: 11112026</td>
+</tr>
+<tr>
+<td>2026-11-09</td>
+<td><code>f3af1a5</code></td>
+<td>feat: seamless, dolphin, whisper and mlflow tracking setup</td>
+</tr>
+<tr>
+<td>2026-11-09</td>
+<td><code>b33c765</code></td>
+<td>add: readme for scripts</td>
+</tr>
+<tr>
+<td>2026-11-09</td>
+<td><code>16f3bfd</code></td>
+<td>fix: skip the damaged checkpoint archive</td>
+</tr>
+<tr>
+<td>2026-11-09</td>
+<td><code>7211a4d</code></td>
+<td>bug: pytrochstreamreader failed reading zip archive</td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td><code>8b99c0e</code></td>
+<td>feat: checkpoint updated</td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td><code>915a733</code></td>
+<td>add full train on all dataset</td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td><code>fafbffe</code></td>
+<td>retry with lower memory</td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td><code>b811774</code></td>
+<td>bug: train block</td>
+</tr>
+<tr>
+<td>2026-11-04</td>
+<td><code>58e110e</code></td>
+<td>add gradient_checkpoints</td>
+</tr>
+<tr>
+<td>2026-11-04</td>
+<td><code>7b79157</code></td>
+<td>update: whisper-small notebook</td>
+</tr>
+<tr>
+<td>2026-11-04</td>
+<td><code>3fb34d2</code></td>
+<td>update: whisper-small train notebook for local dataset</td>
+</tr>
+<tr>
+<td>2026-10-30</td>
+<td><code>60948c6</code></td>
+<td>feat: folder re-organize and update notebook for whisper-small train</td>
+</tr>
+<tr>
+<td>2026-10-30</td>
+<td><code>3ba1393</code></td>
+<td>feat(chore): preparing for training with given audio dataset</td>
+</tr>
+<tr>
+<td>2026-10-29</td>
+<td><code>42f017e</code></td>
+<td>chore: prepare public research release and K80 deployment</td>
+</tr>
+<tr>
+<td>2026-10-29</td>
+<td><code>ed97328</code></td>
+<td>refactor: update the runtime and configuration to tesla k80 cuda 11.4 GPU server</td>
+</tr>
+<tr>
+<td>2026-05-28</td>
+<td><code>b994130</code></td>
+<td>Bump postcss from 8.5.6 to 8.5.10 in /presentation</td>
+</tr>
+<tr>
+<td>2026-05-12</td>
+<td><code>b811ea4</code></td>
+<td>Bump next from 15.5.12 to 15.5.18 in /presentation</td>
+</tr>
+<tr>
+<td>2026-05-07</td>
+<td><code>075906f</code></td>
+<td>Bump ip-address from 10.1.0 to 10.2.0 in /presentation</td>
+</tr>
+<tr>
+<td>2026-04-10</td>
+<td><code>2bbfc6c</code></td>
+<td>Bump basic-ftp from 5.2.0 to 5.2.2 in /presentation</td>
+</tr>
+<tr>
+<td>2026-04-07</td>
+<td><code>4572a19</code></td>
+<td>feat: update</td>
+</tr>
+<tr>
+<td>2026-03-26</td>
+<td><code>7248e4a</code></td>
+<td>Bump picomatch in /presentation</td>
+</tr>
+<tr>
+<td>2026-03-03</td>
+<td><code>223c17f</code></td>
+<td>remove unnecessary files and added pptx slides</td>
+</tr>
+<tr>
+<td>2026-03-03</td>
+<td><code>c9dc95e</code></td>
+<td>fix: app and scripts</td>
+</tr>
+<tr>
+<td>2026-03-03</td>
+<td><code>446a651</code></td>
+<td>Readme and req updated</td>
+</tr>
+<tr>
+<td>2026-03-03</td>
+<td><code>b5d4b40</code></td>
+<td>Enable local+cloud inference in Docker, remove Jupyter, fix .env.example</td>
+</tr>
+<tr>
+<td>2026-03-03</td>
+<td><code>d3c0c39</code></td>
+<td>Remove .vastai_state, add Argilla dataset setup, upload data to MinIO</td>
+</tr>
+<tr>
+<td>2026-03-03</td>
+<td><code>579ebd6</code></td>
+<td>Initial commit: Myanmar ASR system with presentation, Streamlit demo, and Docker deployment</td>
+</tr>
+</tbody>
+</table></div>
+</main>
+</body>
+</html>

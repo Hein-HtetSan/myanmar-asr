@@ -63,6 +63,7 @@ CLOUD_MODEL_KEYS = {
 # Available models — resolved at runtime from MLflow artifacts or HF Hub
 MODELS = {
     "Whisper Large-v3 Turbo (Fine-tuned)": {
+        "local_model": "models/whisper-turbo-karen-filtered",
         "id": "devhnhts/whisper-large-v3-turbo-myanmar",  # HF Hub fallback
         "type": "whisper",
         "description": "OpenAI Whisper v3 Turbo fine-tuned on 50h Myanmar speech data",
@@ -77,6 +78,7 @@ MODELS = {
         "mlflow_run_name": None,
     },
     "Dolphin ASR (Fine-tuned)": {
+        "local_model": "models/dolphin-karen-filtered-last2",
         "id": "devhnhts/dolphin-asr-myanmar",  # HF Hub fallback (not yet pushed)
         "type": "whisper",
         "description": "Whisper Large-v2 with decoder-only fine-tuning for Myanmar",
@@ -84,6 +86,7 @@ MODELS = {
         "mlflow_run_name": "dolphin-myanmar-v1-frozen-enc",
     },
     "SeamlessM4T v2 (Fine-tuned)": {
+        "local_model": "models/seamless-karen-filtered-no-layerdrop",
         "id": "devhnhts/seamless-m4t-v2-myanmar",  # HF Hub fallback (not yet pushed)
         "type": "seamless",
         "description": "Meta SeamlessM4T v2 Large fine-tuned for Myanmar ASR",
@@ -101,8 +104,8 @@ def get_mlflow_client():
         import mlflow
         from mlflow.tracking import MlflowClient
         client = MlflowClient(tracking_uri=MLFLOW_URI)
-        # Quick connectivity test
-        client.search_experiments()
+        if MLFLOW_URI.startswith(("http://", "https://")):
+            requests.get(f"{MLFLOW_URI.rstrip('/')}/health", timeout=2).raise_for_status()
         return client
     except Exception:
         return None
@@ -198,7 +201,10 @@ def download_model_from_mlflow(experiment_name: str, run_name: str) -> str | Non
 
 
 def resolve_model_id(model_info: dict) -> str:
-    """Resolve the effective model path — MLflow artifact first, then HF Hub fallback."""
+    """Resolve a saved export, MLflow artifact, or Hub model."""
+    local_model = model_info.get("local_model")
+    if local_model and (_PROJECT_ROOT / local_model / "config.json").is_file():
+        return str(_PROJECT_ROOT / local_model)
     exp = model_info.get("mlflow_experiment")
     run_name = model_info.get("mlflow_run_name")
 
@@ -333,20 +339,25 @@ def load_whisper_pipeline(model_id):
 
 @st.cache_resource(show_spinner="Loading SeamlessM4T model — first run takes a minute…")
 def load_seamless_pipeline(model_id):
-    """Load a SeamlessM4T ASR pipeline — always on CPU (MPS incompatible)."""
-    from transformers import pipeline, __version__
+    """Load the speech-to-text model saved by the Seamless notebook."""
+    import torch
+    from transformers import AutoProcessor, SeamlessM4Tv2ForSpeechToText
 
-    device, dtype = _get_device_and_dtype("seamless")
-    dtype_key = "dtype" if int(__version__.split(".")[0]) >= 5 else "torch_dtype"
+    device_index, dtype = _get_device_and_dtype("seamless")
+    device = "cpu" if device_index == -1 else f"cuda:{device_index}"
+    processor = AutoProcessor.from_pretrained(model_id)
+    model = SeamlessM4Tv2ForSpeechToText.from_pretrained(model_id, torch_dtype=dtype)
+    model = model.to(device).eval()
 
-    pipe = pipeline(
-        "automatic-speech-recognition",
-        model=model_id,
-        device=device,
-        **{dtype_key: dtype},
-        generate_kwargs={"tgt_lang": "mya"},
-    )
-    return pipe
+    @torch.inference_mode()
+    def recognize(audio):
+        inputs = processor(
+            audio=audio["array"], sampling_rate=audio["sampling_rate"], return_tensors="pt"
+        ).to(device, dtype=dtype)
+        tokens = model.generate(**inputs, tgt_lang="mya", max_new_tokens=448)
+        return {"text": processor.batch_decode(tokens, skip_special_tokens=True)[0]}
+
+    return recognize
 
 
 def load_audio(uploaded_file):
@@ -380,7 +391,7 @@ def transcribe(audio_array, model_name, model_info, *, mode="local", cloud_url=N
     # ── Local Mode ──
     t0 = time.time()
 
-    # Resolve model path: MLflow/MinIO first, then HF Hub fallback
+    # Prefer a saved local export when available.
     model_id = resolve_model_id(model_info)
 
     try:
@@ -424,10 +435,10 @@ with st.sidebar:
     if _torch_available:
         inference_mode = st.radio(
             "Where to run models:",
-            ["🖥️ Local (Apple Silicon)", "☁️ Cloud (Vast.ai GPU)"],
+            ["🖥️ Local", "☁️ Cloud (Vast.ai GPU)"],
             index=0,
             key="inference_mode_radio",
-            help="**Local**: Run on this Mac using MPS/CPU. "
+            help="**Local**: Run on this machine using CUDA, MPS, or CPU. "
                  "**Cloud**: Send audio to Vast.ai RTX 4090 for fast CUDA inference.",
         )
     else:
@@ -488,7 +499,7 @@ with st.sidebar:
         else:
             st.warning(
                 f"⚠️ MLflow offline `{MLFLOW_URI}`\n\n"
-                "Models will load from HF Hub fallback.\n\n"
+                "Saved local models are available for testing.\n\n"
                 "Start Docker:\n"
                 "```\ncd services && docker compose up -d\n```"
             )
@@ -510,31 +521,17 @@ with st.sidebar:
         cloud_key = CLOUD_MODEL_KEYS.get(selected_model, "?")
         st.caption(f"☁️ Cloud model key: `{cloud_key}`")
     else:
-        exp = model_info.get("mlflow_experiment")
-        run_name = model_info.get("mlflow_run_name")
-        if exp and run_name:
-            cached = MODEL_CACHE_DIR / exp / run_name / "model"
-            if cached.is_dir() and any(cached.iterdir()):
-                st.caption(f"📦 Cached locally: `{cached}`")
-            else:
-                st.caption(f"☁️ Will download from MLflow: `{exp}/{run_name}`")
+        local_model = model_info.get("local_model")
+        if local_model and (_PROJECT_ROOT / local_model / "config.json").is_file():
+            st.caption(f"Saved model: `{local_model}`")
+        elif model_info.get("mlflow_experiment"):
+            st.caption("Model source: MLflow or Hugging Face Hub")
         else:
-            st.caption(f"🤗 HuggingFace Hub: `{model_info['id']}`")
+            st.caption(f"Hugging Face Hub: `{model_info['id']}`")
 
-        # Show device info for local mode
-        if model_info["type"] == "seamless":
-            st.caption("🐢 Device: CPU (SeamlessM4T — MPS incompatible)")
-        else:
-            try:
-                import torch
-                if torch.cuda.is_available():
-                    st.caption(f"🖥️ Device: CUDA ({torch.cuda.get_device_name(0)})")
-                elif torch.backends.mps.is_available():
-                    st.caption("🍎 Device: Apple Silicon GPU (MPS, float32)")
-                else:
-                    st.caption("🐢 Device: CPU")
-            except ImportError:
-                st.caption("🐢 Device: N/A (torch not installed — use Cloud mode)")
+        device, dtype = _get_device_and_dtype(model_info["type"])
+        device_label = "CUDA" if device == 0 else "MPS" if device == "mps" else "CPU"
+        st.caption(f"Device: {device_label}, {str(dtype).removeprefix('torch.')}")
 
     # Comparison mode
     st.markdown("---")
